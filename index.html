@@ -58,8 +58,15 @@ async function loadM3U(){
 }
 function playM3UStream(x){
  stop();$("placeholder").classList.add("hidden");
- const v=$("video");v.src=x.stream_url;v.load();
- v.play().then(()=>$("appStatus").textContent="يتم تشغيل "+x.name).catch(e=>{$("appStatus").textContent="تعذر التشغيل المباشر: "+e.message+" — قد لا يدعم المتصفح صيغة البث أو يتطلب السيرفر CORS."});
+ const v=$("video");
+ if($("customProxy").value.trim()&&window.Hls&&Hls.isSupported()){
+  hls=new Hls({loader:FallbackLoader});hls.loadSource(x.stream_url);hls.attachMedia(v);
+  hls.on(Hls.Events.MANIFEST_PARSED,()=>v.play().then(()=>$("appStatus").textContent="يتم تشغيل "+x.name).catch(e=>$("appStatus").textContent="تعذر بدء التشغيل: "+e.message));
+  hls.on(Hls.Events.ERROR,(_,e)=>{if(e.fatal)$("appStatus").textContent="فشل بث M3U عبر الوسيط الخاص: "+(e.details||e.type)});
+ }else{
+  v.src=x.stream_url;v.load();
+  v.play().then(()=>$("appStatus").textContent="يتم تشغيل "+x.name).catch(e=>$("appStatus").textContent="تعذر التشغيل المباشر: "+e.message+" — قد لا يدعم المتصفح صيغة البث أو يتطلب السيرفر CORS.");
+ }
 }
 async function api(action,extra={}){let u=new URL(host+"/player_api.php");u.search=new URLSearchParams({username:user,password:pass,action,...extra});let r=await fetchRequest(u.href,{},async response=>{try{await response.json();return true}catch{return false}});return r.json()}
 const ident=x=>String(x.stream_id??x.series_id??x.id??"");
